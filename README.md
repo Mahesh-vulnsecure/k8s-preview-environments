@@ -33,7 +33,7 @@ What you get:
 
 You need a Kubernetes cluster with an ingress controller, and wildcard DNS (`*.preview.example.com`) pointing at it. See [docs/CLOUDS.md](docs/CLOUDS.md) for AKS, EKS and GKE.
 
-> This repository is currently private; callers in other repositories can only use it if repository access is configured (Settings, Actions, Access) or after it is made public. Replace `@main` with a tag once you cut one.
+> Replace `@main` with a tag once you cut one.
 
 **1. Create a deploy identity** on the cluster and store its kubeconfig:
 
@@ -155,4 +155,4 @@ Run on 2026-12-16 (kind v0.27.0, ingress-nginx controller-v1.12.1, GitHub-hosted
 | actionlint | Locally and in the Lint workflow | Passed |
 | shellcheck, janitor unit test | Lint workflow (unit test also local) | Passed |
 
-Not verified: AKS, EKS and GKE (notes are guidance only); cert-manager TLS issuance; the ServiceAccount flow using `examples/rbac.yaml` (the e2e uses the kind admin credentials); the scheduled janitor trigger; the Postgres option beyond starting it and injecting `DATABASE_URL` (the sample app does not connect to it); the fork-PR skip condition (written, not run); no local kind run (kind is not installed on the author's machine, so the Actions run is the end-to-end proof). Using the reusable workflows from other repositories requires this repository to be public or to allow access.
+Not verified: AKS, EKS and GKE (notes are guidance only); cert-manager TLS issuance; the ServiceAccount flow using `examples/rbac.yaml` (the e2e uses the kind admin credentials); the scheduled janitor trigger; the Postgres option beyond starting it and injecting `DATABASE_URL` (the sample app does not connect to it); the fork-PR skip condition (written, not run); no local kind run (kind is not installed on the author's machine, so the Actions run is the end-to-end proof). The pull-request checks above were run in a pre-release copy of this repository, so they do not appear in this repository's Actions history.
