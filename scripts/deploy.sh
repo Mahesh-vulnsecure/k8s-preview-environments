@@ -52,8 +52,9 @@ YAML
 } | kubectl apply -f - || { kpe_set_output status failed; exit 1; }
 kpe_endgroup
 
+rollback_flag="$(kpe_helm_rollback_flag "$(helm version --short 2>/dev/null)")"
 args=(upgrade --install "$RELEASE" "$CHART" --namespace "$NAMESPACE"
-  --atomic --wait --timeout "$TIMEOUT"
+  "$rollback_flag" --wait --timeout "$TIMEOUT"
   --set-string "preview.pr=$PR_NUMBER" --set-string "preview.sha=${SHA:-}" --set-string "preview.repo=${REPO:-}"
   --set-string "image.repository=$IMAGE_REPO" --set-string "image.tag=$IMAGE_TAG"
   --set-string "ingress.host=$HOST" --set-string "ingress.className=${INGRESS_CLASS:-nginx}"

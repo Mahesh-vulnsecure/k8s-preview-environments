@@ -51,3 +51,9 @@ kpe_dns_warning() {
     echo "::warning::$1 will not resolve to the IP you expect: nip.io/sslip.io take the first four numbers. Use a dashed IP as the domain, e.g. 1-2-3-4.nip.io."
   fi
 }
+
+# kpe_helm_rollback_flag "<helm version --short>": Helm 4 deprecates --atomic in favour of --rollback-on-failure
+# (seen on the LKE run with Helm v4.3.3); Helm 3 only knows --atomic.
+kpe_helm_rollback_flag() {
+  case "$1" in v[0-3].*) echo --atomic ;; *) echo --rollback-on-failure ;; esac
+}
