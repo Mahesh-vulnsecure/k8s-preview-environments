@@ -96,6 +96,31 @@ jobs:
           if kubectl get ns preview-sample-pr-4243; then echo "::error::4243 still exists"; exit 1; fi
           kubectl get ns preview-sample-pr-4242
 
+      # Found on LKE: the example ClusterRole lacked "watch" on namespaces, which `kubectl delete --wait` uses.
+      - name: Least-privilege ServiceAccount (examples/rbac.yaml) deploys and tears down with no forbidden errors
+        env:
+          IMAGE_TAG: ${{ steps.deploy.outputs.image-tag }}
+        run: |
+          kubectl apply -f examples/rbac.yaml
+          for _ in $(seq 1 30); do kubectl -n preview-system get secret preview-deployer-token -o jsonpath='{.data.token}' | grep -q . && break; sleep 1; done
+          umask 077
+          sa="$RUNNER_TEMP/sa-kubeconfig"
+          server="$(kubectl config view --minify -o jsonpath='{.clusters[0].cluster.server}')"
+          kubectl -n preview-system get secret preview-deployer-token -o jsonpath='{.data.ca\.crt}' | base64 -d > "$RUNNER_TEMP/sa-ca.crt"
+          token="$(kubectl -n preview-system get secret preview-deployer-token -o jsonpath='{.data.token}' | base64 -d)"
+          echo "::add-mask::$token"
+          kubectl --kubeconfig "$sa" config set-cluster kind --server="$server" --certificate-authority="$RUNNER_TEMP/sa-ca.crt" --embed-certs=true
+          kubectl --kubeconfig "$sa" config set-credentials deployer --token="$token"
+          kubectl --kubeconfig "$sa" config set-context deployer --cluster=kind --user=deployer
+          kubectl --kubeconfig "$sa" config use-context deployer
+          export KUBECONFIG="$sa"
+          test "$(kubectl auth whoami -o jsonpath='{.status.userInfo.username}')" = system:serviceaccount:preview-system:preview-deployer
+          PR_NUMBER=4244 NAME=sample DOMAIN="$DOMAIN" IMAGE_REPO=local/preview-sample CHART=charts/preview \
+            PROBE_RESOLVE=127.0.0.1 POSTGRES=true bash scripts/deploy.sh 2>&1 | tee "$RUNNER_TEMP/sa.log"
+          PR_NUMBER=4244 NAME=sample bash scripts/teardown.sh 2>&1 | tee -a "$RUNNER_TEMP/sa.log"
+          if grep -qi forbidden "$RUNNER_TEMP/sa.log"; then echo "::error::the ServiceAccount from examples/rbac.yaml is missing a permission"; exit 1; fi
+          if kubectl get ns preview-sample-pr-4244 2>/dev/null; then echo "::error::preview-sample-pr-4244 still exists"; exit 1; fi
+
       - name: Janitor dry-run changes nothing
         id: dry
         run: |

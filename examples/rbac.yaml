@@ -30,7 +30,7 @@ rules:
   # so use a dedicated preview cluster (or an admission policy) as the real boundary.
   - apiGroups: [""]
     resources: [namespaces]
-    verbs: [get, list, create, patch, update, delete]
+    verbs: [get, list, watch, create, patch, update, delete]
   # What the chart creates and what `helm --wait` needs to watch.
   - apiGroups: [""]
     resources: [services, secrets, configmaps, resourcequotas, limitranges, serviceaccounts]
