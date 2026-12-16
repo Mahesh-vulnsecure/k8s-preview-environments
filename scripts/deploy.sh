@@ -9,7 +9,7 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 : "${PR_NUMBER:?}" "${DOMAIN:?}" "${IMAGE_REPO:?}" "${IMAGE_TAG:?}" "${CHART:?}"
 NAME="${NAME:-app}"
 NS_PREFIX="${NS_PREFIX-preview-}"
-HOST_TEMPLATE="${HOST_TEMPLATE:-pr-{pr}.{domain}}"
+HOST_TEMPLATE="${HOST_TEMPLATE:-}"; [ -n "$HOST_TEMPLATE" ] || HOST_TEMPLATE='pr-{pr}.{domain}'
 TIMEOUT="${TIMEOUT:-5m}"
 PROBE="${PROBE:-true}"
 PROBE_TIMEOUT="${PROBE_TIMEOUT:-180}"
@@ -47,7 +47,7 @@ metadata:
     kpe.dev/last-deployed: "$now"
     kpe.dev/url: "$URL"
 YAML
-  [ -n "${TTL_HOURS:-}" ] && printf '    kpe.dev/ttl-hours: "%s"\n' "$TTL_HOURS"
+  if [ -n "${TTL_HOURS:-}" ]; then printf '    kpe.dev/ttl-hours: "%s"\n' "$TTL_HOURS"; fi
 } | kubectl apply -f - || { kpe_set_output status failed; exit 1; }
 kpe_endgroup
 
