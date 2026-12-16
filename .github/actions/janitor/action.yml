@@ -29,4 +29,4 @@ runs:
           printf '%s' "$IN_KUBECONFIG" | base64 -d > "$kc"
           export KUBECONFIG="$kc"
         fi
-        "$ACTION_PATH/../../../scripts/janitor.sh"
+        bash "$ACTION_PATH/../../../scripts/janitor.sh"

@@ -1,0 +1,22 @@
+# .github/workflows/preview-janitor.yml in YOUR repository (or one shared ops repo)
+name: Preview janitor
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      ttl-hours:
+        default: '72'
+      dry-run:
+        type: boolean
+        default: true
+
+jobs:
+  janitor:
+    uses: Mahesh-vulnsecure/k8s-preview-environments/.github/workflows/janitor.yml@main
+    with:
+      ttl-hours: ${{ inputs.ttl-hours || '72' }}
+      # Scheduled runs are dry runs until you change this. Read the log first.
+      dry-run: ${{ github.event_name == 'workflow_dispatch' && inputs.dry-run || false }}
+    secrets:
+      KUBECONFIG_B64: ${{ secrets.PREVIEW_KUBECONFIG_B64 }}

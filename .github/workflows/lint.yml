@@ -21,7 +21,7 @@ jobs:
       - name: shellcheck
         run: shellcheck scripts/*.sh test/*.sh
       - name: Janitor unit test
-        run: test/janitor-test.sh
+        run: bash test/janitor-test.sh
       - name: helm lint
         run: |
           helm lint charts/preview --set ingress.host=pr-1.preview.example.com

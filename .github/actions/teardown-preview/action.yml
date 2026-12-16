@@ -49,7 +49,7 @@ runs:
           export KUBECONFIG="$kc"
         fi
         export NAME="$(kpe_sanitize "${IN_NAME:-${REPO#*/}}")"
-        "$ACTION_PATH/../../../scripts/teardown.sh"
+        bash "$ACTION_PATH/../../../scripts/teardown.sh"
 
     - name: Update PR comment
       if: always() && inputs.comment == 'true' && steps.teardown.outputs.status == 'removed'
@@ -63,4 +63,4 @@ runs:
         NAMESPACE: ${{ steps.teardown.outputs.namespace }}
         RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         ACTION_PATH: ${{ github.action_path }}
-      run: '"$ACTION_PATH/../../../scripts/pr-comment.sh" || echo "::warning::could not post PR comment"'
+      run: 'bash "$ACTION_PATH/../../../scripts/pr-comment.sh" || echo "::warning::could not post PR comment"'

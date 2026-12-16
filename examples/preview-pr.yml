@@ -1,0 +1,23 @@
+# .github/workflows/preview.yml in YOUR repository
+name: Preview
+on:
+  pull_request:
+    types: [opened, reopened, synchronize]
+
+jobs:
+  preview:
+    permissions:
+      contents: read
+      pull-requests: write   # PR comment
+      packages: write        # push the image to ghcr.io
+    uses: Mahesh-vulnsecure/k8s-preview-environments/.github/workflows/preview.yml@main
+    with:
+      domain: preview.example.com        # wildcard DNS: *.preview.example.com -> your ingress
+      # image-repository: ghcr.io/acme/app   # default: ghcr.io/<owner>/<repo>
+      # dockerfile: Dockerfile
+      # context: .
+      # postgres: true
+      # tls: true
+      # cluster-issuer: letsencrypt-prod
+    secrets:
+      KUBECONFIG_B64: ${{ secrets.PREVIEW_KUBECONFIG_B64 }}

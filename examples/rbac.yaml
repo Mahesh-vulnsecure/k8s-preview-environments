@@ -1,0 +1,59 @@
+# Least-privilege identity for the preview workflows.
+# Apply with: kubectl apply -f examples/rbac.yaml
+# Then create a kubeconfig from the ServiceAccount token (see docs/SECURITY.md).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: preview-system
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: preview-deployer
+  namespace: preview-system
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: preview-deployer-token
+  namespace: preview-system
+  annotations:
+    kubernetes.io/service-account.name: preview-deployer
+type: kubernetes.io/service-account-token
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: preview-deployer
+rules:
+  # Namespaces: create/label/delete previews. RBAC cannot filter by label,
+  # so use a dedicated preview cluster (or an admission policy) as the real boundary.
+  - apiGroups: [""]
+    resources: [namespaces]
+    verbs: [get, list, create, patch, update, delete]
+  # What the chart creates and what `helm --wait` needs to watch.
+  - apiGroups: [""]
+    resources: [services, secrets, configmaps, resourcequotas, limitranges, serviceaccounts]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [""]
+    resources: [pods, events]
+    verbs: [get, list, watch]
+  - apiGroups: [apps]
+    resources: [deployments, replicasets]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [networking.k8s.io]
+    resources: [ingresses, networkpolicies]
+    verbs: [get, list, watch, create, update, patch, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: preview-deployer
+subjects:
+  - kind: ServiceAccount
+    name: preview-deployer
+    namespace: preview-system
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: preview-deployer

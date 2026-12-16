@@ -1,0 +1,14 @@
+# .github/workflows/preview-teardown.yml in YOUR repository
+name: Preview teardown
+on:
+  pull_request:
+    types: [closed]
+
+jobs:
+  teardown:
+    permissions:
+      contents: read
+      pull-requests: write
+    uses: Mahesh-vulnsecure/k8s-preview-environments/.github/workflows/teardown.yml@main
+    secrets:
+      KUBECONFIG_B64: ${{ secrets.PREVIEW_KUBECONFIG_B64 }}

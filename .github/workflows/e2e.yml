@@ -93,20 +93,20 @@ jobs:
 
       - name: Assert PR 4243 namespace is gone and 4242 remains
         run: |
-          ! kubectl get ns preview-sample-pr-4243
+          if kubectl get ns preview-sample-pr-4243; then echo "::error::4243 still exists"; exit 1; fi
           kubectl get ns preview-sample-pr-4242
 
       - name: Janitor dry-run changes nothing
         id: dry
         run: |
           sleep 2
-          out="$(TTL_HOURS=0 DRY_RUN=true scripts/janitor.sh)"; echo "$out"
+          out="$(TTL_HOURS=0 DRY_RUN=true bash scripts/janitor.sh)"; echo "$out"
           grep -q "$NS .*would delete" <<<"$out"
           kubectl get ns "$NS"
 
       - name: Janitor with long TTL keeps the namespace
         run: |
-          out="$(TTL_HOURS=72 DRY_RUN=false scripts/janitor.sh)"; echo "$out"
+          out="$(TTL_HOURS=72 DRY_RUN=false bash scripts/janitor.sh)"; echo "$out"
           kubectl get ns "$NS"
 
       - name: Janitor deletes idle previews
@@ -117,7 +117,7 @@ jobs:
 
       - name: Assert namespace is gone, unmanaged namespaces untouched
         run: |
-          ! kubectl get ns "$NS"
+          if kubectl get ns "$NS"; then echo "::error::$NS still exists"; exit 1; fi
           kubectl get ns iso-probe ingress-nginx
 
       - name: Diagnostics on failure

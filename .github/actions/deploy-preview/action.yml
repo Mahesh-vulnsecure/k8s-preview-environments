@@ -166,7 +166,7 @@ runs:
         STATUS: deploying
         RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         ACTION_PATH: ${{ github.action_path }}
-      run: '"$ACTION_PATH/../../../scripts/pr-comment.sh" || echo "::warning::could not post PR comment"'
+      run: 'bash "$ACTION_PATH/../../../scripts/pr-comment.sh" || echo "::warning::could not post PR comment"'
 
     - name: Build image
       if: inputs.build == 'true'
@@ -220,7 +220,7 @@ runs:
         SHA: ${{ inputs.sha }}
         REPO: ${{ github.repository }}
         ACTION_PATH: ${{ github.action_path }}
-      run: '"$ACTION_PATH/../../../scripts/deploy.sh"'
+      run: 'bash "$ACTION_PATH/../../../scripts/deploy.sh"'
 
     - name: Update PR comment
       if: always() && inputs.comment == 'true'
@@ -236,4 +236,4 @@ runs:
         DETAILS: ${{ steps.deploy.outputs.details || 'see the workflow run for details' }}
         RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         ACTION_PATH: ${{ github.action_path }}
-      run: '"$ACTION_PATH/../../../scripts/pr-comment.sh" || echo "::warning::could not post PR comment"'
+      run: 'bash "$ACTION_PATH/../../../scripts/pr-comment.sh" || echo "::warning::could not post PR comment"'
