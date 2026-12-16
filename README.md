@@ -27,6 +27,8 @@ What you get:
 | Sample app deployed end to end | [`app/`](app) |
 | Docs | [`docs/`](docs): [Security](docs/SECURITY.md), [Clouds](docs/CLOUDS.md), [Cost](docs/COST.md), [Demo script](docs/DEMO-SCRIPT.md) |
 
+![Animated replay of the kind flow, taken from real CI output](docs/demo-kind-flow.svg)
+
 ## Five-minute setup
 
 You need a Kubernetes cluster with an ingress controller, and wildcard DNS (`*.preview.example.com`) pointing at it. See [docs/CLOUDS.md](docs/CLOUDS.md) for AKS, EKS and GKE.

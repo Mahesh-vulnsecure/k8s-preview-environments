@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="532" viewBox="0 0 860 532" font-family="Consolas, Menlo, monospace" font-size="15">
+<rect width="860" height="532" rx="10" fill="#0d1117"/>
+<text x="20" y="28" fill="#8b949e" font-size="13">k8s-preview-environments: kind flow (replay of real lines from the end-to-end CI run, condensed; not a live recording)</text>
+<text x="20" y="60" fill="#58a6ff" visibility="hidden" xml:space="preserve">$ deploy-preview   # PR 4242: build image, helm install, probe URL<set attributeName="visibility" to="visible" begin="0.8s" fill="freeze"/></text>
+<text x="20" y="86" fill="#c9d1d9" visibility="hidden" xml:space="preserve">namespace=preview-sample-pr-4242 host=pr-4242.preview.example.com<set attributeName="visibility" to="visible" begin="1.9s" fill="freeze"/></text>
+<text x="20" y="112" fill="#c9d1d9" visibility="hidden" xml:space="preserve">namespace/preview-sample-pr-4242 created<set attributeName="visibility" to="visible" begin="3.0s" fill="freeze"/></text>
+<text x="20" y="138" fill="#3fb950" visibility="hidden" xml:space="preserve">Preview ready: http://pr-4242.preview.example.com/<set attributeName="visibility" to="visible" begin="4.1s" fill="freeze"/></text>
+<text x="20" y="164" fill="#58a6ff" visibility="hidden" xml:space="preserve">$ curl -H "Host: pr-4242.preview.example.com" http://127.0.0.1/<set attributeName="visibility" to="visible" begin="5.2s" fill="freeze"/></text>
+<text x="20" y="190" fill="#c9d1d9" visibility="hidden" xml:space="preserve">{ "app": "preview-sample",<set attributeName="visibility" to="visible" begin="6.3s" fill="freeze"/></text>
+<text x="20" y="216" fill="#c9d1d9" visibility="hidden" xml:space="preserve">  "message": "Hello from preview environment for PR #4242",<set attributeName="visibility" to="visible" begin="7.4s" fill="freeze"/></text>
+<text x="20" y="242" fill="#c9d1d9" visibility="hidden" xml:space="preserve">  "databaseConfigured": true }<set attributeName="visibility" to="visible" begin="8.5s" fill="freeze"/></text>
+<text x="20" y="268" fill="#58a6ff" visibility="hidden" xml:space="preserve">$ curl from an unrelated namespace ->gt; preview service<set attributeName="visibility" to="visible" begin="9.6s" fill="freeze"/></text>
+<text x="20" y="294" fill="#3fb950" visibility="hidden" xml:space="preserve">blocked as expected   (network policy isolation)<set attributeName="visibility" to="visible" begin="10.7s" fill="freeze"/></text>
+<text x="20" y="320" fill="#58a6ff" visibility="hidden" xml:space="preserve">$ teardown-preview   # second PR, 4243<set attributeName="visibility" to="visible" begin="11.8s" fill="freeze"/></text>
+<text x="20" y="346" fill="#3fb950" visibility="hidden" xml:space="preserve">Deleted preview-sample-pr-4243<set attributeName="visibility" to="visible" begin="12.9s" fill="freeze"/></text>
+<text x="20" y="372" fill="#58a6ff" visibility="hidden" xml:space="preserve">$ janitor TTL=0 DRY_RUN=true<set attributeName="visibility" to="visible" begin="14.0s" fill="freeze"/></text>
+<text x="20" y="398" fill="#c9d1d9" visibility="hidden" xml:space="preserve">NAMESPACE                IDLE_H  TTL_H  ACTION<set attributeName="visibility" to="visible" begin="15.1s" fill="freeze"/></text>
+<text x="20" y="424" fill="#c9d1d9" visibility="hidden" xml:space="preserve">preview-sample-pr-4242      0.0      0  would delete<set attributeName="visibility" to="visible" begin="16.2s" fill="freeze"/></text>
+<text x="20" y="450" fill="#58a6ff" visibility="hidden" xml:space="preserve">$ janitor TTL=0 DRY_RUN=false<set attributeName="visibility" to="visible" begin="17.3s" fill="freeze"/></text>
+<text x="20" y="476" fill="#3fb950" visibility="hidden" xml:space="preserve">Result: 1 deleted, 0 kept, 0 failed   ->gt; namespace gone<set attributeName="visibility" to="visible" begin="18.4s" fill="freeze"/></text>
+</svg>
