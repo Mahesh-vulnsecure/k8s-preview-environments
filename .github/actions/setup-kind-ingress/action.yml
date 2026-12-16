@@ -1,0 +1,48 @@
+name: Set up kind with ingress-nginx
+description: Create a kind cluster with a host port mapping and ingress-nginx. For CI testing of previews without any cloud.
+
+inputs:
+  cluster-name:
+    default: preview-test
+  ingress-nginx-version:
+    description: ingress-nginx release tag used for the kind provider manifest
+    default: controller-v1.12.1
+
+outputs:
+  cluster-name:
+    value: ${{ inputs.cluster-name }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install kind
+      shell: bash
+      env:
+        KIND_VERSION: v0.27.0
+      run: |
+        if ! command -v kind >/dev/null; then
+          curl -fsSLo "$RUNNER_TEMP/kind" "https://github.com/kubernetes-sigs/kind/releases/download/${KIND_VERSION}/kind-linux-amd64"
+          chmod +x "$RUNNER_TEMP/kind"
+          sudo mv "$RUNNER_TEMP/kind" /usr/local/bin/kind
+        fi
+        kind version
+
+    - name: Create cluster
+      shell: bash
+      env:
+        CLUSTER: ${{ inputs.cluster-name }}
+        ACTION_PATH: ${{ github.action_path }}
+      run: kind create cluster --name "$CLUSTER" --config "$ACTION_PATH/kind-config.yaml" --wait 120s
+
+    - name: Install ingress-nginx
+      shell: bash
+      env:
+        VERSION: ${{ inputs.ingress-nginx-version }}
+      run: |
+        kubectl apply -f "https://raw.githubusercontent.com/kubernetes/ingress-nginx/${VERSION}/deploy/static/provider/kind/deploy.yaml"
+        kubectl -n ingress-nginx rollout status deployment/ingress-nginx-controller --timeout=180s
+        # The admission webhook can lag behind the rollout; wait for its endpoint.
+        for i in $(seq 1 30); do
+          kubectl -n ingress-nginx get endpoints ingress-nginx-controller-admission -o jsonpath='{.subsets[0].addresses[0].ip}' 2>/dev/null | grep -q . && break
+          sleep 2
+        done

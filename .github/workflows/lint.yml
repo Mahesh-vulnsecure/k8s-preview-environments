@@ -1,0 +1,37 @@
+name: Lint
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: actionlint
+        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:latest -color
+      - name: shellcheck
+        run: shellcheck scripts/*.sh test/*.sh
+      - name: Janitor unit test
+        run: test/janitor-test.sh
+      - name: helm lint
+        run: |
+          helm lint charts/preview --set ingress.host=pr-1.preview.example.com
+          helm lint charts/preview --strict --set ingress.host=pr-1.preview.example.com \
+            --set ingress.tls.enabled=true --set ingress.tls.clusterIssuer=letsencrypt --set postgres.enabled=true
+      - name: helm template | kubeconform
+        run: |
+          for extra in "" "--set postgres.enabled=true --set ingress.tls.enabled=true --set ingress.tls.clusterIssuer=le"; do
+            # shellcheck disable=SC2086
+            helm template preview charts/preview --namespace preview-x-pr-1 \
+              --set ingress.host=pr-1.preview.example.com $extra \
+              | docker run --rm -i ghcr.io/yannh/kubeconform:latest -strict -summary -
+          done

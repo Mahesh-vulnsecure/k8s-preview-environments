@@ -1,0 +1,128 @@
+# Reusable workflow: build, deploy and announce a per-PR preview environment.
+# Call it from a `pull_request` workflow. See README.md.
+name: Preview (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      domain:
+        description: Base domain with wildcard DNS, e.g. preview.example.com
+        type: string
+        required: true
+      image-repository:
+        description: Image repository without tag (default ghcr.io/<owner>/<repo>)
+        type: string
+        default: ''
+      name:
+        description: Short app name (default repository name)
+        type: string
+        default: ''
+      context:
+        type: string
+        default: .
+      dockerfile:
+        type: string
+        default: Dockerfile
+      registry:
+        description: Registry host to log in to
+        type: string
+        default: ghcr.io
+      registry-username:
+        type: string
+        default: ''
+      namespace-prefix:
+        type: string
+        default: preview-
+      host-template:
+        type: string
+        default: 'pr-{pr}.{domain}'
+      ingress-class:
+        type: string
+        default: nginx
+      tls:
+        type: boolean
+        default: false
+      cluster-issuer:
+        type: string
+        default: ''
+      postgres:
+        type: boolean
+        default: false
+      ttl-hours:
+        type: string
+        default: ''
+      values-file:
+        type: string
+        default: ''
+      set:
+        description: Extra Helm --set values, one per line
+        type: string
+        default: ''
+      runs-on:
+        type: string
+        default: ubuntu-latest
+      create-kind-cluster:
+        description: Testing only. Create a throwaway kind cluster on the runner instead of using KUBECONFIG_B64.
+        type: boolean
+        default: false
+      probe-resolve-ip:
+        description: Force the preview host to resolve to this IP when probing
+        type: string
+        default: ''
+    secrets:
+      KUBECONFIG_B64:
+        description: Base64 kubeconfig of the preview cluster (ServiceAccount token, see docs/SECURITY.md)
+        required: false
+      REGISTRY_PASSWORD:
+        description: Registry password or token (default github.token, enough for ghcr.io)
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy preview
+    runs-on: ${{ inputs.runs-on }}
+    # Fork PRs get no secrets and a read-only token: skip them (see docs/SECURITY.md).
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    concurrency:
+      group: preview-${{ inputs.name || github.repository }}-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
+      pull-requests: write
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Create kind cluster (testing only)
+        if: inputs.create-kind-cluster
+        uses: Mahesh-vulnsecure/k8s-preview-environments/.github/actions/setup-kind-ingress@main
+
+      - name: Deploy
+        uses: Mahesh-vulnsecure/k8s-preview-environments/.github/actions/deploy-preview@main
+        with:
+          domain: ${{ inputs.domain }}
+          image-repository: ${{ inputs.image-repository || format('ghcr.io/{0}', github.repository) }}
+          name: ${{ inputs.name }}
+          context: ${{ inputs.context }}
+          dockerfile: ${{ inputs.dockerfile }}
+          registry: ${{ !inputs.create-kind-cluster && inputs.registry || '' }}
+          registry-username: ${{ inputs.registry-username || github.actor }}
+          registry-password: ${{ secrets.REGISTRY_PASSWORD || github.token }}
+          push: ${{ !inputs.create-kind-cluster }}
+          kind-cluster: ${{ inputs.create-kind-cluster && 'preview-test' || '' }}
+          kubeconfig: ${{ secrets.KUBECONFIG_B64 }}
+          namespace-prefix: ${{ inputs.namespace-prefix }}
+          host-template: ${{ inputs.host-template }}
+          ingress-class: ${{ inputs.ingress-class }}
+          tls: ${{ inputs.tls }}
+          cluster-issuer: ${{ inputs.cluster-issuer }}
+          postgres: ${{ inputs.postgres }}
+          ttl-hours: ${{ inputs.ttl-hours }}
+          values-file: ${{ inputs.values-file }}
+          set: ${{ inputs.set }}
+          probe-resolve-ip: ${{ inputs.probe-resolve-ip }}

@@ -1,0 +1,37 @@
+# Reusable workflow: delete the preview namespace when a PR is closed.
+name: Teardown (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      name:
+        description: Short app name (default repository name)
+        type: string
+        default: ''
+      namespace-prefix:
+        type: string
+        default: preview-
+      runs-on:
+        type: string
+        default: ubuntu-latest
+    secrets:
+      KUBECONFIG_B64:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  teardown:
+    name: Remove preview
+    runs-on: ${{ inputs.runs-on }}
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: Mahesh-vulnsecure/k8s-preview-environments/.github/actions/teardown-preview@main
+        with:
+          name: ${{ inputs.name }}
+          namespace-prefix: ${{ inputs.namespace-prefix }}
+          kubeconfig: ${{ secrets.KUBECONFIG_B64 }}

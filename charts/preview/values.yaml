@@ -1,0 +1,85 @@
+# Generic preview chart. Everything here can be overridden with --set / -f.
+
+nameOverride: ""
+
+# Metadata about the pull request; set by the deploy action.
+preview:
+  pr: ""
+  repo: ""
+  sha: ""
+
+image:
+  repository: ghcr.io/example/app
+  tag: latest
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+replicaCount: 1
+containerPort: 8080
+
+# Extra environment variables for the app container: name -> value.
+env: {}
+
+health:
+  path: /healthz
+  initialDelaySeconds: 2
+  periodSeconds: 5
+
+resources:
+  requests: { cpu: 50m, memory: 64Mi }
+  limits: { cpu: 250m, memory: 192Mi }
+
+service:
+  port: 80
+
+ingress:
+  enabled: true
+  className: nginx
+  # e.g. pr-123.preview.example.com (the deploy action fills this in)
+  host: ""
+  annotations: {}
+  tls:
+    enabled: false
+    # cert-manager ClusterIssuer; adds the cert-manager.io/cluster-issuer annotation
+    clusterIssuer: ""
+    # Secret holding the certificate. Defaults to <release>-tls.
+    secretName: ""
+
+# Per-namespace guard rails.
+quota:
+  enabled: true
+  hard:
+    pods: "10"
+    requests.cpu: "1"
+    requests.memory: 1Gi
+    limits.cpu: "2"
+    limits.memory: 2Gi
+    persistentvolumeclaims: "0"
+    services.loadbalancers: "0"
+    services.nodeports: "0"
+
+limitRange:
+  enabled: true
+  default: { cpu: 250m, memory: 256Mi }
+  defaultRequest: { cpu: 50m, memory: 64Mi }
+  max: { cpu: "1", memory: 1Gi }
+
+networkPolicy:
+  enabled: true
+  # Namespace that runs the ingress controller (matched via kubernetes.io/metadata.name).
+  ingressControllerNamespace: ingress-nginx
+  # Also restrict egress: DNS + public internet only, no private ranges
+  # (other namespaces, node IPs, cloud metadata endpoint).
+  restrictEgress: true
+
+# Optional ephemeral Postgres (emptyDir: data disappears with the pod/namespace).
+postgres:
+  enabled: false
+  image: postgres:16-alpine
+  database: app
+  user: app
+  # Leave empty to generate a random password that stays stable across upgrades.
+  password: ""
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { cpu: 500m, memory: 384Mi }

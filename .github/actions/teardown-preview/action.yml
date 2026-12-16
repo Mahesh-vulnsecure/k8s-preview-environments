@@ -1,0 +1,66 @@
+name: Tear down preview environment
+description: Delete the namespace of a pull request and update the PR comment.
+author: k8s-preview-environments
+
+inputs:
+  pr-number:
+    description: Pull request number
+    default: ${{ github.event.pull_request.number }}
+  name:
+    description: Short app name; defaults to the repository name
+    default: ''
+  namespace-prefix:
+    description: Prefix of the preview namespace
+    default: preview-
+  kubeconfig:
+    description: Base64-encoded kubeconfig. Leave empty if kubectl is already configured.
+    default: ''
+  comment:
+    description: Update the PR comment
+    default: 'true'
+  github-token:
+    description: Token with pull-requests (or issues) write access
+    default: ${{ github.token }}
+
+outputs:
+  namespace:
+    description: Namespace that was removed
+    value: ${{ steps.teardown.outputs.namespace }}
+
+runs:
+  using: composite
+  steps:
+    - name: Teardown
+      id: teardown
+      shell: bash
+      env:
+        IN_NAME: ${{ inputs.name }}
+        IN_KUBECONFIG: ${{ inputs.kubeconfig }}
+        PR_NUMBER: ${{ inputs.pr-number }}
+        NS_PREFIX: ${{ inputs.namespace-prefix }}
+        REPO: ${{ github.repository }}
+        ACTION_PATH: ${{ github.action_path }}
+      run: |
+        . "$ACTION_PATH/../../../scripts/lib.sh"
+        if [ -n "$IN_KUBECONFIG" ]; then
+          umask 077
+          kc="${RUNNER_TEMP}/kpe-kubeconfig"
+          printf '%s' "$IN_KUBECONFIG" | base64 -d > "$kc"
+          export KUBECONFIG="$kc"
+        fi
+        export NAME="$(kpe_sanitize "${IN_NAME:-${REPO#*/}}")"
+        "$ACTION_PATH/../../../scripts/teardown.sh"
+
+    - name: Update PR comment
+      if: always() && inputs.comment == 'true' && steps.teardown.outputs.status == 'removed'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        REPO: ${{ github.repository }}
+        PR_NUMBER: ${{ inputs.pr-number }}
+        SHA: ${{ github.event.pull_request.head.sha }}
+        STATUS: removed
+        NAMESPACE: ${{ steps.teardown.outputs.namespace }}
+        RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        ACTION_PATH: ${{ github.action_path }}
+      run: '"$ACTION_PATH/../../../scripts/pr-comment.sh" || echo "::warning::could not post PR comment"'

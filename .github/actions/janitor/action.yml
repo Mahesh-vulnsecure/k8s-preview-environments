@@ -1,0 +1,32 @@
+name: Preview janitor
+description: Delete preview namespaces idle beyond a TTL (labels and annotations driven). Dry-run by default.
+
+inputs:
+  ttl-hours:
+    description: Default TTL in hours (decimals allowed, 0 = every preview namespace)
+    default: '72'
+  dry-run:
+    description: Only print what would be deleted
+    default: 'true'
+  kubeconfig:
+    description: Base64-encoded kubeconfig. Leave empty if kubectl is already configured.
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    - name: Run janitor
+      shell: bash
+      env:
+        TTL_HOURS: ${{ inputs.ttl-hours }}
+        DRY_RUN: ${{ inputs.dry-run }}
+        IN_KUBECONFIG: ${{ inputs.kubeconfig }}
+        ACTION_PATH: ${{ github.action_path }}
+      run: |
+        if [ -n "$IN_KUBECONFIG" ]; then
+          umask 077
+          kc="${RUNNER_TEMP}/kpe-kubeconfig"
+          printf '%s' "$IN_KUBECONFIG" | base64 -d > "$kc"
+          export KUBECONFIG="$kc"
+        fi
+        "$ACTION_PATH/../../../scripts/janitor.sh"

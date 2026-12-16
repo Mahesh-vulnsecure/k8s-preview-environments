@@ -1,0 +1,33 @@
+# Reusable janitor: delete preview namespaces idle longer than a TTL.
+# Schedule it from a caller workflow (see examples/preview-janitor.yml).
+name: Janitor (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      ttl-hours:
+        type: string
+        default: '72'
+      dry-run:
+        description: Only report what would be deleted
+        type: boolean
+        default: true
+      runs-on:
+        type: string
+        default: ubuntu-latest
+    secrets:
+      KUBECONFIG_B64:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  janitor:
+    runs-on: ${{ inputs.runs-on }}
+    steps:
+      - uses: Mahesh-vulnsecure/k8s-preview-environments/.github/actions/janitor@main
+        with:
+          ttl-hours: ${{ inputs.ttl-hours }}
+          dry-run: ${{ inputs.dry-run }}
+          kubeconfig: ${{ secrets.KUBECONFIG_B64 }}

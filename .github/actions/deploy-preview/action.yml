@@ -1,0 +1,239 @@
+name: Deploy preview environment
+description: Build the image, deploy a namespace per pull request with Helm, wait for health and post one PR comment.
+author: k8s-preview-environments
+
+inputs:
+  domain:
+    description: Base domain with a wildcard DNS record, e.g. preview.example.com
+    required: true
+  image-repository:
+    description: Image repository without tag, e.g. ghcr.io/acme/app
+    required: true
+  pr-number:
+    description: Pull request number
+    default: ${{ github.event.pull_request.number }}
+  sha:
+    description: Commit SHA being deployed
+    default: ${{ github.event.pull_request.head.sha || github.sha }}
+  name:
+    description: Short app name used in the namespace; defaults to the repository name
+    default: ''
+  namespace-prefix:
+    description: Prefix for the preview namespace
+    default: preview-
+  host-template:
+    description: "Host template; placeholders {pr} {name} {domain}"
+    default: 'pr-{pr}.{domain}'
+  # --- build ---
+  build:
+    description: Build the image from source ("false" to deploy an existing image-tag)
+    default: 'true'
+  context:
+    description: Docker build context
+    default: .
+  dockerfile:
+    description: Dockerfile path
+    default: Dockerfile
+  image-tag:
+    description: Image tag; defaults to pr-<number>-<sha7>
+    default: ''
+  push:
+    description: Push the image to the registry
+    default: 'true'
+  registry:
+    description: Registry host to log in to (empty = skip login)
+    default: ''
+  registry-username:
+    description: Registry username
+    default: ''
+  registry-password:
+    description: Registry password or token
+    default: ''
+  kind-cluster:
+    description: If set, load the image into this kind cluster instead of pushing (CI testing)
+    default: ''
+  # --- cluster access ---
+  kubeconfig:
+    description: Base64-encoded kubeconfig. Leave empty if your job already configured kubectl.
+    default: ''
+  # --- chart ---
+  chart:
+    description: Chart path; defaults to the chart shipped with this action
+    default: ''
+  values-file:
+    description: Extra Helm values file (path in your workspace)
+    default: ''
+  set:
+    description: Extra Helm --set values, one key=value per line
+    default: ''
+  ingress-class:
+    description: Ingress class name
+    default: nginx
+  tls:
+    description: Enable TLS on the ingress
+    default: 'false'
+  cluster-issuer:
+    description: cert-manager ClusterIssuer name (with tls=true)
+    default: ''
+  postgres:
+    description: Deploy ephemeral Postgres and inject DATABASE_URL
+    default: 'false'
+  ttl-hours:
+    description: Per-namespace TTL override read by the janitor (empty = janitor default)
+    default: ''
+  pod-security:
+    description: Pod Security Admission level enforced on the namespace
+    default: baseline
+  timeout:
+    description: Helm wait timeout
+    default: 5m
+  # --- verification ---
+  probe:
+    description: Curl the public URL until it answers
+    default: 'true'
+  probe-timeout:
+    description: Seconds to wait for the URL
+    default: '180'
+  probe-resolve-ip:
+    description: Force the host to resolve to this IP when probing (for kind / before DNS exists)
+    default: ''
+  health-path:
+    description: Health path
+    default: /healthz
+  # --- comment ---
+  comment:
+    description: Post or update the PR comment
+    default: 'true'
+  github-token:
+    description: Token with pull-requests (or issues) write access
+    default: ${{ github.token }}
+
+outputs:
+  image-tag:
+    description: Image tag that was deployed
+    value: ${{ steps.prep.outputs.tag }}
+  url:
+    description: Public URL of the preview
+    value: ${{ steps.deploy.outputs.url }}
+  namespace:
+    description: Namespace of the preview
+    value: ${{ steps.deploy.outputs.namespace }}
+  status:
+    description: success or failed
+    value: ${{ steps.deploy.outputs.status }}
+
+runs:
+  using: composite
+  steps:
+    - name: Prepare
+      id: prep
+      shell: bash
+      env:
+        IN_NAME: ${{ inputs.name }}
+        IN_TAG: ${{ inputs.image-tag }}
+        IN_PR: ${{ inputs.pr-number }}
+        IN_SHA: ${{ inputs.sha }}
+        IN_CHART: ${{ inputs.chart }}
+        IN_KUBECONFIG: ${{ inputs.kubeconfig }}
+        REPO: ${{ github.repository }}
+        ACTION_PATH: ${{ github.action_path }}
+      run: |
+        . "$ACTION_PATH/../../../scripts/lib.sh"
+        kpe_require_pr "$IN_PR"
+        name="${IN_NAME:-${REPO#*/}}"
+        tag="${IN_TAG:-pr-${IN_PR}-${IN_SHA:0:7}}"
+        chart="${IN_CHART:-$ACTION_PATH/../../../charts/preview}"
+        echo "name=$(kpe_sanitize "$name")" >> "$GITHUB_OUTPUT"
+        echo "tag=$tag" >> "$GITHUB_OUTPUT"
+        echo "chart=$chart" >> "$GITHUB_OUTPUT"
+        for t in kubectl helm docker; do command -v "$t" >/dev/null || { echo "::error::$t is not installed on this runner"; exit 1; }; done
+        if [ -n "$IN_KUBECONFIG" ]; then
+          umask 077
+          kc="${RUNNER_TEMP}/kpe-kubeconfig"
+          printf '%s' "$IN_KUBECONFIG" | base64 -d > "$kc"
+          echo "::add-mask::$IN_KUBECONFIG"
+          echo "KUBECONFIG=$kc" >> "$GITHUB_ENV"
+        fi
+
+    - name: Announce deployment
+      if: inputs.comment == 'true'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        REPO: ${{ github.repository }}
+        PR_NUMBER: ${{ inputs.pr-number }}
+        SHA: ${{ inputs.sha }}
+        STATUS: deploying
+        RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        ACTION_PATH: ${{ github.action_path }}
+      run: '"$ACTION_PATH/../../../scripts/pr-comment.sh" || echo "::warning::could not post PR comment"'
+
+    - name: Build image
+      if: inputs.build == 'true'
+      shell: bash
+      env:
+        IMAGE: ${{ inputs.image-repository }}:${{ steps.prep.outputs.tag }}
+        CONTEXT: ${{ inputs.context }}
+        DOCKERFILE: ${{ inputs.dockerfile }}
+        REGISTRY: ${{ inputs.registry }}
+        REG_USER: ${{ inputs.registry-username }}
+        REG_PASS: ${{ inputs.registry-password }}
+        PUSH: ${{ inputs.push }}
+        KIND_CLUSTER: ${{ inputs.kind-cluster }}
+      run: |
+        if [ -n "$REGISTRY" ] && [ -n "$REG_PASS" ]; then
+          printf '%s' "$REG_PASS" | docker login "$REGISTRY" -u "$REG_USER" --password-stdin
+        fi
+        docker build -f "$DOCKERFILE" -t "$IMAGE" "$CONTEXT"
+        if [ -n "$KIND_CLUSTER" ]; then
+          if command -v kind >/dev/null; then kind load docker-image "$IMAGE" --name "$KIND_CLUSTER"
+          else echo "::error::kind is not installed but kind-cluster was set"; exit 1; fi
+        elif [ "$PUSH" = true ]; then
+          docker push "$IMAGE"
+        fi
+
+    - name: Deploy with Helm
+      id: deploy
+      shell: bash
+      env:
+        PR_NUMBER: ${{ inputs.pr-number }}
+        NAME: ${{ steps.prep.outputs.name }}
+        NS_PREFIX: ${{ inputs.namespace-prefix }}
+        DOMAIN: ${{ inputs.domain }}
+        HOST_TEMPLATE: ${{ inputs.host-template }}
+        IMAGE_REPO: ${{ inputs.image-repository }}
+        IMAGE_TAG: ${{ steps.prep.outputs.tag }}
+        CHART: ${{ steps.prep.outputs.chart }}
+        VALUES_FILE: ${{ inputs.values-file }}
+        EXTRA_SET: ${{ inputs.set }}
+        INGRESS_CLASS: ${{ inputs.ingress-class }}
+        TLS_ENABLED: ${{ inputs.tls }}
+        CLUSTER_ISSUER: ${{ inputs.cluster-issuer }}
+        POSTGRES: ${{ inputs.postgres }}
+        TTL_HOURS: ${{ inputs.ttl-hours }}
+        POD_SECURITY: ${{ inputs.pod-security }}
+        TIMEOUT: ${{ inputs.timeout }}
+        PROBE: ${{ inputs.probe }}
+        PROBE_TIMEOUT: ${{ inputs.probe-timeout }}
+        PROBE_RESOLVE: ${{ inputs.probe-resolve-ip }}
+        HEALTH_PATH: ${{ inputs.health-path }}
+        SHA: ${{ inputs.sha }}
+        REPO: ${{ github.repository }}
+        ACTION_PATH: ${{ github.action_path }}
+      run: '"$ACTION_PATH/../../../scripts/deploy.sh"'
+
+    - name: Update PR comment
+      if: always() && inputs.comment == 'true'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        REPO: ${{ github.repository }}
+        PR_NUMBER: ${{ inputs.pr-number }}
+        SHA: ${{ inputs.sha }}
+        STATUS: ${{ steps.deploy.outputs.status || 'failed' }}
+        URL: ${{ steps.deploy.outputs.url }}
+        NAMESPACE: ${{ steps.deploy.outputs.namespace }}
+        DETAILS: ${{ steps.deploy.outputs.details || 'see the workflow run for details' }}
+        RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        ACTION_PATH: ${{ github.action_path }}
+      run: '"$ACTION_PATH/../../../scripts/pr-comment.sh" || echo "::warning::could not post PR comment"'
