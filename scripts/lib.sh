@@ -42,3 +42,12 @@ kpe_set_output() { # key value
     printf '%s=%s\n' "$1" "$2" >> "$GITHUB_OUTPUT"
   fi
 }
+
+# kpe_dns_warning <host>: prints a warning if the host is a dotted IP under a wildcard-IP DNS service
+# (nip.io, sslip.io). Those services read the first four numeric labels, so "pr-101.1.2.3.4.nip.io"
+# resolves to 101.1.2.3, not 1.2.3.4. The dashed form "pr-101.1-2-3-4.nip.io" works. Found on LKE.
+kpe_dns_warning() {
+  if printf '%s' "$1" | grep -Eq '(^|[.-])[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+\.(nip\.io|sslip\.io)$'; then
+    echo "::warning::$1 will not resolve to the IP you expect: nip.io/sslip.io take the first four numbers. Use a dashed IP as the domain, e.g. 1-2-3-4.nip.io."
+  fi
+}

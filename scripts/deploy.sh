@@ -27,6 +27,7 @@ now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 kpe_set_output namespace "$NAMESPACE"
 kpe_set_output url "$URL"
 echo "namespace=$NAMESPACE host=$HOST"
+kpe_dns_warning "$HOST"
 
 repo_label="$(kpe_sanitize "${REPO:-unknown}")"
 repo_label="${repo_label:0:63}"; repo_label="${repo_label%-}"
