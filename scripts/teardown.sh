@@ -2,7 +2,7 @@
 # Delete the namespace of one pull request. Idempotent.
 set -uo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=lib.sh
+# shellcheck source=scripts/lib.sh
 . "$here/lib.sh"
 : "${PR_NUMBER:?}"
 NAME="${NAME:-app}"; NS_PREFIX="${NS_PREFIX-preview-}"

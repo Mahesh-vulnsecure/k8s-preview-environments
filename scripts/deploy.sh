@@ -3,7 +3,7 @@
 # All configuration comes from environment variables (set by the composite action).
 set -uo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=lib.sh
+# shellcheck source=scripts/lib.sh
 . "$here/lib.sh"
 
 : "${PR_NUMBER:?}" "${DOMAIN:?}" "${IMAGE_REPO:?}" "${IMAGE_TAG:?}" "${CHART:?}"

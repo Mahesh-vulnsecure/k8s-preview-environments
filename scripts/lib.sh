@@ -2,7 +2,7 @@
 # Shared helpers. Sourced by the other scripts; never executed directly.
 
 kpe_sanitize() {
-  printf '%s' "$1" | tr 'A-Z' 'a-z' | sed -e 's/[^a-z0-9-]/-/g' -e 's/--*/-/g' -e 's/^-//' -e 's/-$//'
+  printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | sed -e 's/[^a-z0-9-]/-/g' -e 's/--*/-/g' -e 's/^-//' -e 's/-$//'
 }
 
 kpe_require_pr() {
