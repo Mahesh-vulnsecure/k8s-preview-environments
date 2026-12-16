@@ -144,4 +144,15 @@ MIT, see [LICENSE](LICENSE).
 
 ## Verification status
 
-_Filled in at the bottom of this file after the Actions runs; see the repository's Actions tab._
+Run on 2026-12-16 (kind v0.27.0, ingress-nginx controller-v1.12.1, GitHub-hosted `ubuntu-latest`).
+
+| Check | Where it ran | Result |
+|---|---|---|
+| Full flow: build, deploy action, curl through ingress, quota/limit range/network policy present, cross-namespace access blocked, second PR deploy + teardown action, janitor dry run, janitor long TTL, janitor delete, namespace gone | GitHub Actions, kind ([e2e.yml](.github/workflows/e2e.yml)) | Passed |
+| Reusable `preview.yml` on a real pull request, one PR comment created | GitHub Actions, kind, PR path | Passed (comment verified) |
+| "Removed" comment update | `scripts/pr-comment.sh` run from a workstation against a test PR | Worked; the teardown **workflow** on a PR-closed event with a real cluster was not exercised |
+| `helm lint --strict`, `helm template` + kubeconform (default and Postgres+TLS values) | Locally via Docker images, and in the Lint workflow | Passed |
+| actionlint | Locally and in the Lint workflow | Passed |
+| shellcheck, janitor unit test | Lint workflow (unit test also local) | Passed |
+
+Not verified: AKS, EKS and GKE (notes are guidance only); cert-manager TLS issuance; the ServiceAccount flow using `examples/rbac.yaml` (the e2e uses the kind admin credentials); the scheduled janitor trigger; the Postgres option beyond starting it and injecting `DATABASE_URL` (the sample app does not connect to it); the fork-PR skip condition (written, not run); no local kind run (kind is not installed on the author's machine, so the Actions run is the end-to-end proof). Using the reusable workflows from other repositories requires this repository to be public or to allow access.
