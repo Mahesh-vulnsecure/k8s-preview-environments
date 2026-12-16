@@ -25,9 +25,11 @@ What you get:
 | Reusable teardown (PR closed) and janitor (scheduled, TTL, dry-run) | [`teardown.yml`](.github/workflows/teardown.yml), [`janitor.yml`](.github/workflows/janitor.yml) |
 | Generic Helm chart | [`charts/preview/`](charts/preview) |
 | Sample app deployed end to end | [`app/`](app) |
-| Docs | [`docs/`](docs): [Security](docs/SECURITY.md), [Clouds](docs/CLOUDS.md), [Cost](docs/COST.md), [Demo script](docs/DEMO-SCRIPT.md) |
+| Docs | [`docs/`](docs): [Security](docs/SECURITY.md), [Clouds](docs/CLOUDS.md), [Cost](docs/COST.md), [Tested on LKE](docs/tested-on-lke.md), [Demo script](docs/DEMO-SCRIPT.md) |
 
-![Animated replay of the kind flow, taken from real CI output](docs/demo-kind-flow.svg)
+![Live recording on a managed Linode LKE cluster: deploy script, Helm, URL probe, curl over the internet](docs/demo-lke-live.gif)
+
+Recorded live on a Linode Kubernetes Engine cluster on 2026-12-16 (since deleted); see [docs/tested-on-lke.md](docs/tested-on-lke.md). An [animated replay of the kind CI run](docs/demo-kind-flow.svg) is also available.
 
 ## Five-minute setup
 
@@ -134,9 +136,9 @@ test/janitor-test.sh
 
 ## Limits
 
-- Tested with kind, ingress-nginx and GitHub-hosted Linux runners. The AKS/EKS/GKE notes are guidance and were not exercised on real clusters.
+- Tested with kind, ingress-nginx and GitHub-hosted Linux runners, and once on a managed Linode LKE cluster (Kubernetes 1.37, scripts and chart driven from a workstation, not from Actions). The AKS/EKS/GKE notes are guidance and were not exercised on real clusters.
 - ingress-nginx is being retired upstream; any ingress controller works by setting `ingress-class` and annotations.
-- `helm upgrade --atomic` rolls back failed updates; the first failed install leaves nothing running but the namespace remains until teardown or the janitor.
+- `helm upgrade --atomic` (Helm 3) or `--rollback-on-failure` (Helm 4) rolls back failed updates; the first failed install leaves nothing running but the namespace remains until teardown or the janitor.
 
 ## Licence
 
@@ -153,6 +155,8 @@ Run on 2026-12-16 (kind v0.27.0, ingress-nginx controller-v1.12.1, GitHub-hosted
 | "Removed" comment update | `scripts/pr-comment.sh` run from a workstation against a test PR | Worked; the teardown **workflow** on a PR-closed event with a real cluster was not exercised |
 | `helm lint --strict`, `helm template` + kubeconform (default and Postgres+TLS values) | Locally via Docker images, and in the Lint workflow | Passed |
 | actionlint | Locally and in the Lint workflow | Passed |
-| shellcheck, janitor unit test | Lint workflow (unit test also local) | Passed |
+| shellcheck, janitor and script-helper unit tests | Lint workflow (unit tests also local) | Passed |
+| Least-privilege ServiceAccount from `examples/rbac.yaml`: deploy and teardown with no "forbidden" errors | GitHub Actions, kind ([e2e.yml](.github/workflows/e2e.yml)) | Passed |
+| Scripts and chart on a managed cluster: deploy with Postgres and restricted Pod Security, public URL, browser, isolation from another preview and an unmanaged namespace, teardown, janitor dry run and real, least-privilege ServiceAccount, Helm 4 rollback | Linode LKE, Kubernetes 1.37, 2026-12-16, from a workstation container ([details](docs/tested-on-lke.md)) | Passed after three fixes (RBAC watch, Helm 4 flag, nip.io warning) |
 
-Not verified: AKS, EKS and GKE (notes are guidance only); cert-manager TLS issuance; the ServiceAccount flow using `examples/rbac.yaml` (the e2e uses the kind admin credentials); the scheduled janitor trigger; the Postgres option beyond starting it and injecting `DATABASE_URL` (the sample app does not connect to it); the fork-PR skip condition (written, not run); no local kind run (kind is not installed on the author's machine, so the Actions run is the end-to-end proof). The pull-request checks above were run in a pre-release copy of this repository, so they do not appear in this repository's Actions history.
+Not verified: AKS, EKS and GKE (notes are guidance only); the reusable GitHub Actions workflows against a managed cluster (LKE was driven from a workstation); cert-manager TLS issuance; the scheduled janitor trigger; the Postgres option beyond starting it and injecting `DATABASE_URL` (the sample app does not connect to it); the fork-PR skip condition (written, not run); no local kind run (kind is not installed on the author's machine, so the Actions run is the end-to-end proof). The pull-request checks above were run in a pre-release copy of this repository, so they do not appear in this repository's Actions history.

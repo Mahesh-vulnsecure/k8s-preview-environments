@@ -1,8 +1,15 @@
-# Cloud notes: AKS, EKS, GKE
+# Cloud notes: LKE, AKS, EKS, GKE
 
 The kit needs four things from any cluster: an **ingress controller**, a **wildcard DNS record** pointing at it, a way for the cluster to **pull images**, and a **kubeconfig** for CI. Everything else is plain Kubernetes. These are short pointers, not full runbooks; check your provider's current docs for exact flags.
 
 Common first step: install an ingress controller (this repo defaults to class `nginx`; set `ingress-class` for others) and create `*.preview.<yourdomain>` as an `A` record (or `CNAME` for a load balancer hostname) to its external address.
+
+## Linode LKE (tested once, see [tested-on-lke.md](tested-on-lke.md))
+
+- **Ingress**: ingress-nginx via Helm; its LoadBalancer Service gets a NodeBalancer from the cloud controller. `helm uninstall` it before deleting the cluster so the NodeBalancer is removed too.
+- **DNS**: an A record `*.preview` to the NodeBalancer IP. For a throwaway test, `<IP with dashes>.nip.io` works as the domain (the dotted form resolves to the wrong address with `pr-<n>` hosts).
+- **NetworkPolicy**: enforced out of the box (Calico).
+- **CI access**: the ServiceAccount kubeconfig from `examples/rbac.yaml`; the LKE API server is public by default, so consider the control plane ACL.
 
 ## AKS
 
