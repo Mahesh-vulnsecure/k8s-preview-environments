@@ -2,6 +2,8 @@
 
 A drop-in kit that gives **every pull request its own isolated environment on any Kubernetes cluster**, posts the URL on the PR, and removes the environment when the PR closes or goes stale. GitHub Actions + Helm, no vendor lock-in.
 
+▶ [Watch the narrated recording of a live run on a managed cluster](https://mahesh-vulnsecure.github.io/portfolio/assets/videos/k8s-preview-environments-live-demo.mp4) (about 2 minutes; waits shortened).
+
 ```mermaid
 flowchart LR
   PR([Pull request<br/>opened / pushed]) --> B[Build image<br/>pr-N-sha]
